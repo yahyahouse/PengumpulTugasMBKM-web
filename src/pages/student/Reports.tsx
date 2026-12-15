@@ -6,14 +6,13 @@ import { LecturerSelect, ProgramSelect } from '../../components/SubmissionFields
 import { Alert, Button, Modal, PageHeader, TextArea } from '../../components/ui'
 import { api } from '../../lib/endpoints'
 import { errorMessage } from '../../lib/errors'
-import { PROGRAMS } from '../../lib/programs'
 import { queryKeys } from '../../lib/queries'
 import type { Report } from '../../lib/types'
 
 function ReportForm({ initial, onDone }: { initial: Report | null; onDone: () => void }) {
   const queryClient = useQueryClient()
   const [dosenId, setDosenId] = useState('')
-  const [programId, setProgramId] = useState<number>(initial?.programId ?? PROGRAMS[0].id)
+  const [programId, setProgramId] = useState<number>(initial?.programId ?? 0)
   const [laporan, setLaporan] = useState(initial?.laporan ?? '')
 
   const mutation = useMutation({
@@ -68,6 +67,7 @@ export function StudentReportsPage() {
       <ReportTable
         reports={query.data}
         state={query}
+        emptyText={{ title: 'Belum ada laporan', description: 'Kumpulkan laporan pertamamu lewat tombol Laporan baru.' }}
         actions={(r) =>
           r.verifikasi === true ? null : (
             <Button variant="ghost" className="px-2 py-1" onClick={() => setEditing(r)}>

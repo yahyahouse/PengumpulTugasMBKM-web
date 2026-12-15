@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { FinalProjectTable, ReportTable, ReviewActions } from '../../components/submissions'
 import { PageHeader } from '../../components/ui'
 import { api } from '../../lib/endpoints'
-import { queryKeys } from '../../lib/queries'
+import { queryKeys, useLecturerFinalProjects, useLecturerReports } from '../../lib/queries'
 
 export function LecturerReportsPage() {
-  const query = useQuery({ queryKey: queryKeys.lecturerReports, queryFn: api.lecturer.reports })
+  const query = useLecturerReports()
   return (
     <>
       <PageHeader title="Laporan Bimbingan" description="Terima atau tolak laporan mahasiswa yang kamu bimbing." />
@@ -13,6 +12,7 @@ export function LecturerReportsPage() {
         reports={query.data}
         state={query}
         showStudent
+        emptyText={{ title: 'Belum ada laporan bimbingan', description: 'Laporan dari mahasiswa yang memilihmu sebagai pembimbing akan muncul di sini.' }}
         actions={(r) => (
           <ReviewActions
             verifikasi={r.verifikasi}
@@ -27,7 +27,7 @@ export function LecturerReportsPage() {
 }
 
 export function LecturerFinalProjectsPage() {
-  const query = useQuery({ queryKey: queryKeys.lecturerFinalProjects, queryFn: api.lecturer.finalProjects })
+  const query = useLecturerFinalProjects()
   return (
     <>
       <PageHeader title="Tugas Akhir Bimbingan" description="Periksa berkas lalu terima atau tolak tugas akhir." />
@@ -35,6 +35,7 @@ export function LecturerFinalProjectsPage() {
         projects={query.data}
         state={query}
         showStudent
+        emptyText={{ title: 'Belum ada tugas akhir bimbingan', description: 'Tugas akhir dari mahasiswa yang memilihmu sebagai pembimbing akan muncul di sini.' }}
         actions={(p) => (
           <ReviewActions
             verifikasi={p.verifikasi}

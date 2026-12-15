@@ -6,7 +6,7 @@ import { LecturerSelect, ProgramSelect } from '../../components/SubmissionFields
 import { Alert, Button, Modal, PageHeader, TextField } from '../../components/ui'
 import { api, type FinalProjectFiles } from '../../lib/endpoints'
 import { errorMessage } from '../../lib/errors'
-import { PROGRAMS } from '../../lib/programs'
+import { formatBytes } from '../../lib/format'
 import { queryKeys } from '../../lib/queries'
 import type { FinalProject } from '../../lib/types'
 
@@ -23,15 +23,18 @@ const FILE_INPUTS: Array<{ key: keyof FinalProjectFiles; label: string }> = [
 function FinalProjectForm({ initial, onDone }: { initial: FinalProject | null; onDone: () => void }) {
   const queryClient = useQueryClient()
   const [dosenId, setDosenId] = useState('')
-  const [programId, setProgramId] = useState<number>(initial?.programId ?? PROGRAMS[0].id)
+  const [programId, setProgramId] = useState<number>(initial?.programId ?? 0)
   const [files, setFiles] = useState<FinalProjectFiles>({})
   const [localError, setLocalError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<number | null>(null)
+  const totalBytes = Object.values(files).reduce((sum, f) => sum + (f?.size ?? 0), 0)
 
   const mutation = useMutation({
     mutationFn: () =>
       initial
-        ? api.student.updateFinalProject(initial.tugasAkhirId, programId, files)
-        : api.student.createFinalProject(dosenId, programId, files),
+        ? api.student.updateFinalProject(initial.tugasAkhirId, programId, files, setProgress)
+        : api.student.createFinalProject(dosenId, programId, files, setProgress),
+    onSettled: () => setProgress(null),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.studentFinalProjects })
       onDone()
@@ -40,8 +43,7 @@ function FinalProjectForm({ initial, onDone }: { initial: FinalProject | null; o
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const total = Object.values(files).reduce((sum, f) => sum + (f?.size ?? 0), 0)
-    if (total > MAX_TOTAL_BYTES) {
+    if (totalBytes > MAX_TOTAL_BYTES) {
       setLocalError('Total ukuran berkas melebihi 20 MB.')
       return
     }
@@ -62,13 +64,37 @@ function FinalProjectForm({ initial, onDone }: { initial: FinalProject | null; o
           key={input.key}
           label={input.label}
           type="file"
-          accept=".pdf,image/*"
+          accept=".pdf,.png,.jpg,.jpeg"
           required={!initial}
-          hint={initial ? 'Kosongkan jika tidak ingin mengganti berkas.' : undefined}
+          hint={
+            files[input.key]
+              ? formatBytes(files[input.key]!.size)
+              : initial
+                ? 'Kosongkan jika tidak ingin mengganti berkas.'
+                : undefined
+          }
           onChange={(e) => setFiles((f) => ({ ...f, [input.key]: e.target.files?.[0] ?? null }))}
         />
       ))}
-      <p className="text-xs text-slate-500">Total maksimal 20 MB.</p>
+      <p className="text-xs text-slate-500">
+        Format: PDF, PNG, atau JPG. Total maksimal 20 MB
+        {totalBytes > 0 && <> (terpilih {formatBytes(totalBytes)})</>}.
+      </p>
+      {progress !== null && (
+        <div className="space-y-1">
+          <div
+            className="h-2 overflow-hidden rounded-full bg-slate-100"
+            role="progressbar"
+            aria-label="Progres upload"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress * 100)}
+          >
+            <div className="h-full bg-brand-600 transition-[width]" style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+          <p className="text-xs text-slate-500">{progress < 1 ? `Mengunggah ${Math.round(progress * 100)}%` : 'Memproses…'}</p>
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>Batal</Button>
         <Button type="submit" loading={mutation.isPending}>{initial ? 'Simpan' : 'Kumpulkan'}</Button>
@@ -91,6 +117,7 @@ export function StudentFinalProjectsPage() {
       <FinalProjectTable
         projects={query.data}
         state={query}
+        emptyText={{ title: 'Belum ada tugas akhir', description: 'Kumpulkan berkas tugas akhirmu lewat tombol Kumpulkan tugas akhir.' }}
         actions={(p) =>
           p.verifikasi === true ? null : (
             <Button variant="ghost" className="px-2 py-1" onClick={() => setEditing(p)}>

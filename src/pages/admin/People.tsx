@@ -149,10 +149,22 @@ export function AdminUsersPage() {
   )
 }
 
+/** dosenId -> number of reports and final projects they supervise (the backend refuses to delete those). */
+function useSupervisedCounts(): Map<string, number> {
+  const reports = useQuery({ queryKey: queryKeys.adminReports, queryFn: api.admin.reports })
+  const finalProjects = useQuery({ queryKey: queryKeys.adminFinalProjects, queryFn: api.admin.finalProjects })
+  const counts = new Map<string, number>()
+  for (const item of [...(reports.data ?? []), ...(finalProjects.data ?? [])]) {
+    counts.set(item.dosenId, (counts.get(item.dosenId) ?? 0) + 1)
+  }
+  return counts
+}
+
 export function AdminLecturersPage() {
   const queryClient = useQueryClient()
   const lecturers = useLecturers()
   const [target, setTarget] = useState<Lecturer | null>(null)
+  const supervisedCount = useSupervisedCounts()
 
   const remove = useMutation({
     mutationFn: (dosenId: string) => api.admin.deleteLecturer(dosenId),
@@ -195,9 +207,15 @@ export function AdminLecturersPage() {
                     <td className={tableClass.td}>{d.noHp || '-'}</td>
                     <td className={tableClass.td}>{d.prodi.map((p) => p.name).join(', ') || '-'}</td>
                     <td className={`${tableClass.td} text-right`}>
-                      <Button variant="ghost" className="px-2 py-1 text-red-600 hover:bg-red-50" onClick={() => { remove.reset(); setTarget(d) }}>
-                        <Trash2 className="size-4" aria-hidden /> Hapus
-                      </Button>
+                      {(supervisedCount.get(d.dosenId) ?? 0) > 0 ? (
+                        <span className="text-xs whitespace-nowrap text-slate-500">
+                          Membimbing {supervisedCount.get(d.dosenId)} kiriman, tidak bisa dihapus
+                        </span>
+                      ) : (
+                        <Button variant="ghost" className="px-2 py-1 text-red-600 hover:bg-red-50" onClick={() => { remove.reset(); setTarget(d) }}>
+                          <Trash2 className="size-4" aria-hidden /> Hapus
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}

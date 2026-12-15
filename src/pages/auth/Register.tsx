@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { NPM_HINT, NPM_PATTERN } from '../../lib/validation'
 import { Link, useNavigate } from 'react-router'
 import { AuthShell } from '../../components/AuthShell'
 import { Alert, Button, SelectField, TextField } from '../../components/ui'
@@ -52,7 +53,7 @@ export function RegisterPage() {
         {error && <Alert>{error}</Alert>}
         <TextField label="Nama lengkap" required value={form.namaLengkap} onChange={set('namaLengkap')} autoComplete="name" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="NPM" required minLength={10} maxLength={50} value={form.npm} onChange={set('npm')} inputMode="numeric" />
+          <TextField label="NPM" required pattern={NPM_PATTERN} hint={NPM_HINT} value={form.npm} onChange={set('npm')} inputMode="numeric" />
           <SelectField label="Program studi" value={form.prodi} onChange={set('prodi')}>
             <option value="TI">Teknik Informatika</option>
             <option value="SI">Sistem Informasi</option>

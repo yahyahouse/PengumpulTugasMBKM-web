@@ -111,7 +111,7 @@ describe('register', () => {
     expect(username).toHaveAttribute('maxlength', '20')
     expect(screen.getByText('10–20 karakter. Bukan email.')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toHaveAttribute('maxlength', '40')
-    expect(screen.getByLabelText('NPM')).toHaveAttribute('minlength', '10')
+    expect(screen.getByLabelText('NPM')).toHaveAttribute('pattern', '\\d{10,20}')
   })
 })
 
@@ -147,5 +147,100 @@ describe('admin users', () => {
 
     expect(await screen.findByText('Ana Admin')).toBeInTheDocument()
     expect(screen.queryByText('Dedi Dosen')).not.toBeInTheDocument()
+  })
+})
+
+describe('review feedback', () => {
+  const base = { userId: 's1', namaMahasiswa: 'Budi', npmMahasiswa: '1910631170146', namaDosen: 'Bu Dosen', programId: 1, catatan: null, waktuPengumpulan: null }
+
+  it('shows a 404 page for unknown addresses instead of redirecting', async () => {
+    signIn(['MAHASISWA'])
+    mockFetch(() => envelope(200, []))
+    renderAt('/tidak-ada')
+    expect(await screen.findByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeInTheDocument()
+  })
+
+  it('sends anonymous visitors of unknown addresses to login', async () => {
+    renderAt('/tidak-ada')
+    expect(await screen.findByRole('heading', { name: 'Masuk' })).toBeInTheDocument()
+  })
+
+  it('puts pending reviews first and counts them in the sidebar', async () => {
+    signIn(['DOSEN'])
+    mockFetch((url) =>
+      url.includes('/lecturer/reports')
+        ? envelope(200, [
+            { ...base, laporanId: 1, dosenId: 'd1', laporan: 'Sudah diterima', verifikasi: true, waktuUpdate: 3 },
+            { ...base, laporanId: 2, dosenId: 'd1', laporan: 'Masih menunggu', verifikasi: null, waktuUpdate: 1 },
+          ])
+        : envelope(200, []),
+    )
+    renderAt('/dosen/laporan')
+
+    const rows = await screen.findAllByRole('row')
+    expect(rows[1]).toHaveTextContent('Masih menunggu')
+    expect(rows[2]).toHaveTextContent('Sudah diterima')
+    expect(screen.getAllByLabelText('1 menunggu review').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1910631170146').length).toBeGreaterThan(0)
+  })
+
+  it('filters all reports by status for admins', async () => {
+    signIn(['ADMIN'])
+    mockFetch((url) =>
+      url.endsWith('/admin/reports')
+        ? envelope(200, [
+            { ...base, laporanId: 1, dosenId: 'd1', laporan: 'Laporan menunggu', verifikasi: null, waktuUpdate: null },
+            { ...base, laporanId: 2, dosenId: 'd1', laporan: 'Laporan revisi', verifikasi: false, waktuUpdate: null },
+          ])
+        : envelope(200, []),
+    )
+    renderAt('/admin/laporan')
+
+    expect(await screen.findByText('Laporan revisi')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'rejected')
+
+    expect(screen.getByText('Laporan revisi')).toBeInTheDocument()
+    expect(screen.queryByText('Laporan menunggu')).not.toBeInTheDocument()
+    expect(screen.getByText('1 dari 2 kiriman')).toBeInTheDocument()
+  })
+
+  it('does not offer deleting a lecturer who still supervises submissions', async () => {
+    signIn(['ADMIN'])
+    const lecturer = (dosenId: string, namaLengkap: string) => ({ dosenId, userId: `u-${dosenId}`, namaLengkap, email: `${dosenId}@x.com`, role: [], prodi: [], noHp: null })
+    mockFetch((url) => {
+      if (url.endsWith('/lecturers')) return envelope(200, [lecturer('d1', 'Dosen Sibuk'), lecturer('d2', 'Dosen Kosong')])
+      if (url.endsWith('/admin/reports')) return envelope(200, [{ ...base, laporanId: 1, dosenId: 'd1', laporan: 'x', verifikasi: null, waktuUpdate: null }])
+      return envelope(200, [])
+    })
+    renderAt('/admin/dosen')
+
+    expect(await screen.findByText('Membimbing 1 kiriman, tidak bisa dihapus')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Hapus/ })).toHaveLength(1)
+  })
+
+  it('never offers the signed-in user as their own supervisor', async () => {
+    signIn(['MAHASISWA', 'DOSEN'])
+    mockFetch((url) =>
+      url.endsWith('/lecturers')
+        ? envelope(200, [
+            { dosenId: 'd-self', userId: 'u1', namaLengkap: 'Saya Sendiri', email: 'me@x.com', role: [], prodi: [], noHp: null },
+            { dosenId: 'd-other', userId: 'u2', namaLengkap: 'Dosen Lain', email: 'o@x.com', role: [], prodi: [], noHp: null },
+          ])
+        : envelope(200, []),
+    )
+    const { LecturerSelect } = await import('./components/SubmissionFields')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <AuthProvider>
+            <LecturerSelect value="" onChange={() => {}} />
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByRole('option', { name: 'Dosen Lain' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Saya Sendiri' })).not.toBeInTheDocument()
   })
 })

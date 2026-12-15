@@ -14,11 +14,27 @@ interface TableState {
   error: unknown
 }
 
-function TableFrame({ state, empty, children }: { state: TableState; empty: boolean; children: ReactNode }) {
+export interface EmptyText {
+  title: string
+  description?: string
+}
+
+const DEFAULT_EMPTY: EmptyText = { title: 'Belum ada data', description: 'Data akan muncul di sini setelah dikumpulkan.' }
+
+function TableFrame({ state, empty, emptyText = DEFAULT_EMPTY, children }: { state: TableState; empty: boolean; emptyText?: EmptyText; children: ReactNode }) {
   if (state.isLoading) return <Card><Spinner /></Card>
   if (state.error) return <Alert>{errorMessage(state.error)}</Alert>
-  if (empty) return <Card><EmptyState title="Belum ada data" description="Data akan muncul di sini setelah dikumpulkan." /></Card>
+  if (empty) return <Card><EmptyState title={emptyText.title} description={emptyText.description} /></Card>
   return <Card className="overflow-hidden"><div className={tableClass.wrapper}>{children}</div></Card>
+}
+
+function StudentName({ name, npm }: { name: string | null; npm: string | null }) {
+  return (
+    <>
+      <p className="font-medium text-slate-900">{name ?? '-'}</p>
+      {npm && <p className="text-xs text-slate-500">{npm}</p>}
+    </>
+  )
 }
 
 function Note({ text }: { text: string | null }) {
@@ -29,16 +45,18 @@ export function ReportTable({
   reports,
   state,
   showStudent = false,
+  emptyText,
   actions,
 }: {
   reports: Report[] | undefined
   state: TableState
   showStudent?: boolean
+  emptyText?: EmptyText
   actions?: (report: Report) => ReactNode
 }) {
   const rows = reports ?? []
   return (
-    <TableFrame state={state} empty={rows.length === 0}>
+    <TableFrame state={state} empty={rows.length === 0} emptyText={emptyText}>
       <table className={tableClass.table}>
         <thead className="bg-slate-50">
           <tr>
@@ -55,7 +73,7 @@ export function ReportTable({
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
             <tr key={r.laporanId} className={tableClass.row}>
-              {showStudent && <td className={`${tableClass.td} font-medium text-slate-900`}>{r.namaMahasiswa ?? '-'}</td>}
+              {showStudent && <td className={tableClass.td}><StudentName name={r.namaMahasiswa} npm={r.npmMahasiswa} /></td>}
               <td className={tableClass.td}>
                 <p className="max-w-sm whitespace-pre-line line-clamp-3">{r.laporan}</p>
               </td>
@@ -104,16 +122,18 @@ export function FinalProjectTable({
   projects,
   state,
   showStudent = false,
+  emptyText,
   actions,
 }: {
   projects: FinalProject[] | undefined
   state: TableState
   showStudent?: boolean
+  emptyText?: EmptyText
   actions?: (project: FinalProject) => ReactNode
 }) {
   const rows = projects ?? []
   return (
-    <TableFrame state={state} empty={rows.length === 0}>
+    <TableFrame state={state} empty={rows.length === 0} emptyText={emptyText}>
       <table className={tableClass.table}>
         <thead className="bg-slate-50">
           <tr>
@@ -130,7 +150,7 @@ export function FinalProjectTable({
         <tbody className="divide-y divide-slate-100">
           {rows.map((p) => (
             <tr key={p.tugasAkhirId} className={tableClass.row}>
-              {showStudent && <td className={`${tableClass.td} font-medium text-slate-900`}>{p.namaMahasiswa ?? '-'}</td>}
+              {showStudent && <td className={tableClass.td}><StudentName name={p.namaMahasiswa} npm={p.npmMahasiswa} /></td>}
               <td className={tableClass.td}><FileLinks project={p} /></td>
               <td className={tableClass.td}>{programLabel(p.programId)}</td>
               <td className={tableClass.td}>{p.namaDosen ?? '-'}</td>

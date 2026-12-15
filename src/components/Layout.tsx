@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { queryKeys, useMe } from '../lib/queries'
+import { api } from '../lib/endpoints'
+import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet } from 'react-router'
 import { BookOpen, FileText, GraduationCap, LogOut, Menu, UserCog, Users, UserRound, X } from 'lucide-react'
 import { useAuth } from '../lib/session'
@@ -9,6 +12,16 @@ interface NavItem {
   label: string
   icon: typeof FileText
   roles: Role[]
+  /** Which review queue's pending count to show next to the item. */
+  queue?: 'reports' | 'finalProjects'
+}
+
+/** Number of submissions waiting for this lecturer; only fetched for lecturers. */
+function usePendingCounts(enabled: boolean) {
+  const reports = useQuery({ queryKey: queryKeys.lecturerReports, queryFn: api.lecturer.reports, enabled })
+  const finalProjects = useQuery({ queryKey: queryKeys.lecturerFinalProjects, queryFn: api.lecturer.finalProjects, enabled })
+  const pending = (items: { verifikasi: boolean | null }[] | undefined) => (items ?? []).filter((i) => i.verifikasi === null).length
+  return { reports: pending(reports.data), finalProjects: pending(finalProjects.data) }
 }
 
 const NAV: Array<{ section: string; items: NavItem[] }> = [
@@ -22,8 +35,8 @@ const NAV: Array<{ section: string; items: NavItem[] }> = [
   {
     section: 'Dosen',
     items: [
-      { to: '/dosen/laporan', label: 'Laporan Bimbingan', icon: FileText, roles: ['DOSEN'] },
-      { to: '/dosen/tugas-akhir', label: 'Tugas Akhir Bimbingan', icon: GraduationCap, roles: ['DOSEN'] },
+      { to: '/dosen/laporan', label: 'Laporan Bimbingan', icon: FileText, roles: ['DOSEN'], queue: 'reports' },
+      { to: '/dosen/tugas-akhir', label: 'Tugas Akhir Bimbingan', icon: GraduationCap, roles: ['DOSEN'], queue: 'finalProjects' },
     ],
   },
   {
@@ -40,6 +53,9 @@ const NAV: Array<{ section: string; items: NavItem[] }> = [
 export function Layout() {
   const { session, hasRole, logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const me = useMe()
+  const pendingCounts = usePendingCounts(hasRole('DOSEN'))
+  const displayName = me.data?.namaLengkap || session?.username
 
   const sections = NAV.map((s) => ({ ...s, items: s.items.filter((i) => hasRole(...i.roles)) })).filter(
     (s) => s.items.length > 0,
@@ -67,7 +83,15 @@ export function Layout() {
                 <li key={item.to}>
                   <NavLink to={item.to} className={linkClass} onClick={() => setOpen(false)}>
                     <item.icon className="size-4" aria-hidden />
-                    {item.label}
+                    <span className="flex-1">{item.label}</span>
+                    {item.queue && pendingCounts[item.queue] > 0 && (
+                      <span
+                        className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
+                        aria-label={`${pendingCounts[item.queue]} menunggu review`}
+                      >
+                        {pendingCounts[item.queue]}
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -79,7 +103,7 @@ export function Layout() {
         <NavLink to="/profil" className={linkClass} onClick={() => setOpen(false)}>
           <UserRound className="size-4" aria-hidden />
           <span className="min-w-0">
-            <span className="block truncate">{session?.username}</span>
+            <span className="block truncate">{displayName}</span>
             <span className="block truncate text-xs font-normal text-slate-500">{session?.email}</span>
           </span>
         </NavLink>

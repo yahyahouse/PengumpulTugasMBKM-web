@@ -64,17 +64,19 @@ export const api = {
       request<Report>(`/api/v1/reports/${laporanId}`, { method: 'PUT', query: { laporan, program_id: programId } }),
     finalProjects: () => listOrEmpty<FinalProject>('/api/v1/final-projects/me'),
     finalProject: (id: number) => request<FinalProject>(`/api/v1/final-projects/${id}`),
-    createFinalProject: (dosenId: string, programId: number, files: FinalProjectFiles) =>
+    createFinalProject: (dosenId: string, programId: number, files: FinalProjectFiles, onUploadProgress?: (fraction: number) => void) =>
       request<FinalProject>('/api/v1/final-projects', {
         method: 'POST',
         query: { dosenId, programId },
         form: filesToForm(files),
+        onUploadProgress,
       }),
-    updateFinalProject: (id: number, programId: number, files: FinalProjectFiles) =>
+    updateFinalProject: (id: number, programId: number, files: FinalProjectFiles, onUploadProgress?: (fraction: number) => void) =>
       request<FinalProject>(`/api/v1/final-projects/${id}`, {
         method: 'PUT',
         query: { programId },
         form: filesToForm(files),
+        onUploadProgress,
       }),
   },
 

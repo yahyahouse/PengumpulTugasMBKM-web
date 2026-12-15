@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { base64ToFile, formatDate, verificationOf } from './format'
+import { base64ToFile, formatBytes, formatDate, verificationOf } from './format'
+import { pendingFirst } from './queries'
 import { programLabel } from './programs'
 
 describe('verificationOf', () => {
@@ -36,5 +37,25 @@ describe('programLabel', () => {
     expect(programLabel(1)).toBe('Bangkit Academy')
     expect(programLabel(99)).toBe('Program #99')
     expect(programLabel(null)).toBe('-')
+  })
+})
+
+describe('formatBytes', () => {
+  it('uses B, KB and MB', () => {
+    expect(formatBytes(512)).toBe('512 B')
+    expect(formatBytes(2048)).toBe('2 KB')
+    expect(formatBytes(5.5 * 1024 * 1024)).toBe('5.5 MB')
+  })
+})
+
+describe('pendingFirst', () => {
+  it('orders pending before decided, newest first within each group', () => {
+    const items = [
+      { id: 'decided-new', verifikasi: true, waktuUpdate: 30, waktuPengumpulan: null },
+      { id: 'pending-old', verifikasi: null, waktuUpdate: null, waktuPengumpulan: 10 },
+      { id: 'pending-new', verifikasi: null, waktuUpdate: 20, waktuPengumpulan: 5 },
+      { id: 'rejected-old', verifikasi: false, waktuUpdate: 1, waktuPengumpulan: null },
+    ]
+    expect(pendingFirst(items).map((i) => i.id)).toEqual(['pending-new', 'pending-old', 'decided-new', 'rejected-old'])
   })
 })

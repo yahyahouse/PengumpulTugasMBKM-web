@@ -98,3 +98,37 @@ describe('endpoints', () => {
     expect(form.has('sertifikat')).toBe(false)
   })
 })
+
+describe('upload progress', () => {
+  it('reports progress through XMLHttpRequest and still unwraps the envelope', async () => {
+    const sent: Array<{ method: string; url: string; headers: Record<string, string> }> = []
+    class FakeXhr {
+      upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null }
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      status = 0
+      statusText = ''
+      responseText = ''
+      private req = { method: '', url: '', headers: {} as Record<string, string> }
+      open(method: string, url: string) { this.req.method = method; this.req.url = url }
+      setRequestHeader(key: string, value: string) { this.req.headers[key] = value }
+      send() {
+        sent.push(this.req)
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 })
+        this.status = 200
+        this.responseText = JSON.stringify({ transaction: { status: '200', message: 'Success' }, data: { tugasAkhirId: 9 } })
+        this.onload?.()
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', FakeXhr)
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 'tok' }))
+    const progress: number[] = []
+
+    const result = await api.student.updateFinalProject(9, 2, {}, (f) => progress.push(f))
+
+    expect(result).toEqual({ tugasAkhirId: 9 })
+    expect(progress).toEqual([0.5])
+    expect(sent[0]).toMatchObject({ method: 'PUT', url: '/api/v1/final-projects/9?programId=2', headers: { Authorization: 'Bearer tok' } })
+    vi.unstubAllGlobals()
+  })
+})

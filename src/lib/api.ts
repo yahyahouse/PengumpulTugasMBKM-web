@@ -21,6 +21,40 @@ export interface RequestOptions {
   query?: Query
   json?: unknown
   form?: FormData
+  /** Upload progress in 0..1. Uses XMLHttpRequest, since fetch cannot report upload progress. */
+  onUploadProgress?: (fraction: number) => void
+}
+
+interface RawResponse {
+  ok: boolean
+  status: number
+  statusText: string
+  body: unknown
+}
+
+async function viaFetch(url: string, init: RequestInit): Promise<RawResponse> {
+  const response = await fetch(url, init)
+  return { ok: response.ok, status: response.status, statusText: response.statusText, body: await response.json().catch(() => null) }
+}
+
+function viaXhr(url: string, init: RequestInit, onProgress: (fraction: number) => void): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(init.method ?? 'GET', url)
+    for (const [key, value] of Object.entries(init.headers as Record<string, string>)) xhr.setRequestHeader(key, value)
+    xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total)
+    xhr.onload = () => {
+      let body: unknown = null
+      try {
+        body = JSON.parse(xhr.responseText)
+      } catch {
+        body = null
+      }
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, statusText: xhr.statusText, body })
+    }
+    xhr.onerror = () => reject(new TypeError('Network error'))
+    xhr.send((init.body as XMLHttpRequestBodyInit | undefined) ?? null)
+  })
 }
 
 let onUnauthorized: (() => void) | null = null
@@ -66,14 +100,16 @@ async function send<T>(path: string, options: RequestOptions): Promise<{ data: T
     body = options.form
   }
 
-  let response: Response
+  const url = buildUrl(path, options.query)
+  const init: RequestInit = { method: options.method ?? 'GET', headers, body }
+  let response: RawResponse
   try {
-    response = await fetch(buildUrl(path, options.query), { method: options.method ?? 'GET', headers, body })
+    response = options.onUploadProgress ? await viaXhr(url, init, options.onUploadProgress) : await viaFetch(url, init)
   } catch {
     throw new ApiError(0, 'Tidak dapat terhubung ke server. Pastikan backend berjalan.')
   }
 
-  const payload = (await response.json().catch(() => null)) as BaseResponse<T> | null
+  const payload = response.body as BaseResponse<T> | null
   const message = payload?.transaction?.message || response.statusText || 'Terjadi kesalahan'
 
   if (!response.ok) {

@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { NPM_HINT, NPM_PATTERN, PHONE_HINT, PHONE_PATTERN } from '../lib/validation'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, PageHeader, Spinner, TextField } from '../components/ui'
 import { api } from '../lib/endpoints'
 import { errorMessage } from '../lib/errors'
-import { queryKeys } from '../lib/queries'
+import { queryKeys, useMe } from '../lib/queries'
 import type { User } from '../lib/types'
 
 function ProfileForm({ user }: { user: User }) {
@@ -28,13 +29,13 @@ function ProfileForm({ user }: { user: User }) {
       {mutation.isSuccess && <Alert tone="success">Profil berhasil diperbarui.</Alert>}
       {mutation.error && <Alert>{errorMessage(mutation.error)}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Username" value={user.username} disabled />
-        <TextField label="Email" value={user.email} disabled />
+        <TextField label="Username" value={user.username} disabled autoComplete="username" />
+        <TextField label="Email" value={user.email} disabled autoComplete="email" />
       </div>
-      <TextField label="Nama lengkap" required value={form.namaLengkap} onChange={set('namaLengkap')} />
+      <TextField label="Nama lengkap" required value={form.namaLengkap} onChange={set('namaLengkap')} autoComplete="name" />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="NPM" required minLength={12} value={form.npm} onChange={set('npm')} />
-        <TextField label="No. HP" required value={form.noHp} onChange={set('noHp')} type="tel" />
+        <TextField label="NPM" required pattern={NPM_PATTERN} hint={NPM_HINT} inputMode="numeric" autoComplete="off" value={form.npm} onChange={set('npm')} />
+        <TextField label="No. HP" required type="tel" pattern={PHONE_PATTERN} hint={PHONE_HINT} autoComplete="tel" value={form.noHp} onChange={set('noHp')} />
       </div>
       <TextField label="Password saat ini" hint="Diperlukan untuk menyimpan perubahan." type="password" required value={form.password} onChange={set('password')} autoComplete="current-password" />
       <div className="flex justify-end">
@@ -73,7 +74,7 @@ function PasswordForm() {
 }
 
 export function ProfilePage() {
-  const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me.get })
+  const me = useMe()
   return (
     <>
       <PageHeader title="Profil" />

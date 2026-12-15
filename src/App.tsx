@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { NotFoundPage } from './pages/NotFound'
 import { GuestOnly, HomeRedirect, RequireAuth } from './components/guards'
 import { Layout } from './components/Layout'
 import { AdminLecturersPage, AdminUsersPage } from './pages/admin/People'
@@ -39,10 +40,11 @@ export function App() {
             <Route path="/admin/pengguna" element={<AdminUsersPage />} />
             <Route path="/admin/dosen" element={<AdminLecturersPage />} />
           </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
 
-      <Route path="*" element={<HomeRedirect />} />
+      <Route path="/" element={<HomeRedirect />} />
     </Routes>
   )
 }

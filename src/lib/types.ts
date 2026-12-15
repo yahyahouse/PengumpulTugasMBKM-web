@@ -56,6 +56,7 @@ export interface Report {
   userId: string
   dosenId: string
   namaMahasiswa: string | null
+  npmMahasiswa: string | null
   namaDosen: string | null
   programId: number
   laporan: string
@@ -71,6 +72,7 @@ export interface FinalProject {
   userId: string
   dosenId: string
   namaMahasiswa: string | null
+  npmMahasiswa: string | null
   namaDosen: string | null
   programId: number
   sertifikat: string | null
