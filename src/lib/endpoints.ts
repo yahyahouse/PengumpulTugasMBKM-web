@@ -31,7 +31,7 @@ export const api = {
     login: (email: string, password: string) =>
       request<Session>('/api/v1/auth/login', { method: 'POST', json: { email, password } }),
     register: (body: SignupRequest) =>
-      requestMessage('/api/v1/auth/register', { method: 'POST', json: { ...body, role: ['MAHASISWA'] } }),
+      requestMessage('/api/v1/auth/register', { method: 'POST', json: body }),
     forgotPassword: (email: string) =>
       requestMessage('/api/v1/auth/password/forgot', { method: 'POST', query: { email } }),
     resetPassword: (token: string, password: string, passwordRetype: string) =>

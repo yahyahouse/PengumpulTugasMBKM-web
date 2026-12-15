@@ -28,8 +28,11 @@ export function AdminUsersPage() {
   const promote = useMutation({
     mutationFn: (user: User) => api.admin.promoteToLecturer(user.userId),
     onSuccess: async (_message, user) => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.lecturers })
-      setNotice({ tone: 'success', text: `${user.namaLengkap || user.username} sekarang terdaftar sebagai dosen.` })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.lecturers }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers }),
+      ])
+      setNotice({ tone: 'success', text: `${user.namaLengkap || user.username} sekarang dosen. Minta dia keluar lalu masuk lagi agar menu dosen muncul.` })
     },
     onError: (error) => setNotice({ tone: 'error', text: errorMessage(error) }),
   })
@@ -100,7 +103,10 @@ export function AdminLecturersPage() {
   const remove = useMutation({
     mutationFn: (dosenId: string) => api.admin.deleteLecturer(dosenId),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.lecturers })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.lecturers }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.adminUsers }),
+      ])
       setTarget(null)
     },
   })
@@ -151,7 +157,7 @@ export function AdminLecturersPage() {
         <div className="space-y-4">
           {remove.error && <Alert>{errorMessage(remove.error)}</Alert>}
           <p className="text-sm text-slate-600">
-            <strong className="text-slate-900">{target?.namaLengkap || target?.email}</strong> akan dihapus dari daftar dosen. Akun penggunanya tetap ada.
+            <strong className="text-slate-900">{target?.namaLengkap || target?.email}</strong> akan dihapus dari daftar dosen. Role DOSEN dicabut, akun penggunanya tetap ada.
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setTarget(null)}>Batal</Button>

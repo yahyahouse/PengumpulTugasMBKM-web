@@ -13,6 +13,12 @@ Stack: React 19, Vite, TypeScript, Tailwind CSS 4, TanStack Query, React Router.
 | Admin | Semua laporan dan tugas akhir, daftar pengguna, jadikan pengguna sebagai dosen, hapus dosen |
 | Semua | Login, daftar (mahasiswa), lupa dan reset password, ubah profil dan password |
 
+## Akun dan role
+
+- Pendaftaran dari halaman Daftar selalu membuat akun **mahasiswa**.
+- **Admin pertama** dibuat otomatis oleh backend saat start jika belum ada admin: set `ADMIN_EMAIL` dan `ADMIN_PASSWORD` (opsional `ADMIN_USERNAME`) di environment backend. Jika email itu sudah terdaftar, akunnya diberi role ADMIN.
+- **Dosen**: admin membuka menu Pengguna lalu klik *Jadikan dosen*. Pengguna tersebut perlu keluar dan masuk lagi agar menu dosen muncul.
+
 ## Menjalankan
 
 Butuh Node 20+ dan backend yang berjalan (default `http://localhost:8083`).

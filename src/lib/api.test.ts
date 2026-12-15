@@ -75,12 +75,14 @@ describe('endpoints', () => {
     await expect(api.student.reports()).rejects.toThrow('Internal Server Error')
   })
 
-  it('always registers new accounts as MAHASISWA', async () => {
+  it('sends the registration form without any role (the server assigns MAHASISWA)', async () => {
     const fetchSpy = mockFetch(() => envelope(200, null, 'User registered successfully'))
 
     await api.auth.register({ username: 'u', email: 'e@x.com', password: 'p', namaLengkap: 'N', npm: '123456789012', prodi: ['SI'] })
 
-    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toMatchObject({ role: ['MAHASISWA'], prodi: ['SI'] })
+    const sent = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))
+    expect(sent).toMatchObject({ prodi: ['SI'], npm: '123456789012' })
+    expect(sent).not.toHaveProperty('role')
   })
 
   it('sends only the provided final project files as multipart', async () => {
