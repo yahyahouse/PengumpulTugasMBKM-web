@@ -114,3 +114,38 @@ describe('register', () => {
     expect(screen.getByLabelText('NPM')).toHaveAttribute('minlength', '10')
   })
 })
+
+describe('admin users', () => {
+  const role = (name: Role) => ({ roleId: 1, name })
+  const users = [
+    { userId: 'a', username: 'adminuser01', namaLengkap: 'Ana Admin', email: 'a@x.com', npm: null, noHp: null, prodi: [], role: [role('MAHASISWA'), role('ADMIN')] },
+    { userId: 'd', username: 'dosenuser01', namaLengkap: 'Dedi Dosen', email: 'd@x.com', npm: null, noHp: null, prodi: [], role: [role('MAHASISWA'), role('DOSEN')] },
+    { userId: 's', username: 'siswauser01', namaLengkap: 'Sari Siswa', email: 's@x.com', npm: null, noHp: null, prodi: [], role: [role('MAHASISWA')] },
+  ]
+
+  it('filters the user list by role and keeps the choice in the URL', async () => {
+    signIn(['ADMIN'])
+    mockFetch((url) => (url.endsWith('/admin/users') ? envelope(200, users) : envelope(200, [])))
+    renderAt('/admin/pengguna')
+
+    expect(await screen.findByText('Sari Siswa')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Semua/ })).toHaveTextContent('3')
+    expect(screen.getByRole('tab', { name: /Dosen/ })).toHaveTextContent('1')
+
+    await userEvent.click(screen.getByRole('tab', { name: /Dosen/ }))
+
+    expect(screen.getByRole('tab', { name: /Dosen/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Dedi Dosen')).toBeInTheDocument()
+    expect(screen.queryByText('Sari Siswa')).not.toBeInTheDocument()
+    expect(screen.queryByText('Ana Admin')).not.toBeInTheDocument()
+  })
+
+  it('opens with the role from the URL', async () => {
+    signIn(['ADMIN'])
+    mockFetch((url) => (url.endsWith('/admin/users') ? envelope(200, users) : envelope(200, [])))
+    renderAt('/admin/pengguna?role=ADMIN')
+
+    expect(await screen.findByText('Ana Admin')).toBeInTheDocument()
+    expect(screen.queryByText('Dedi Dosen')).not.toBeInTheDocument()
+  })
+})
