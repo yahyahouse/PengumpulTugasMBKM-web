@@ -8,13 +8,18 @@ export interface BaseResponse<T> {
   data: T
 }
 
+/** Who is signed in. The credential itself lives in an HttpOnly cookie the page cannot read. */
 export interface Session {
-  token: string
-  type: string
   userId: string
   username: string
   email: string
   roles: Role[]
+}
+
+/** Login response: the profile plus a token for non-browser clients (the web app ignores it). */
+export interface LoginResponse extends Session {
+  token: string
+  type: string
 }
 
 export interface RoleEntity {
@@ -46,6 +51,8 @@ export interface Lecturer {
   role: RoleEntity[]
   prodi: ProdiEntity[]
   noHp: string | null
+  /** Reports plus final projects this lecturer supervises. */
+  jumlahBimbingan: number
 }
 
 /** Backend timestamps arrive as epoch millis or ISO strings depending on Jackson settings. */
@@ -53,6 +60,8 @@ export type Timestamp = number | string | null
 
 export interface Report {
   laporanId: number
+  judul: string | null
+  periode: string | null
   userId: string
   dosenId: string
   namaMahasiswa: string | null
@@ -92,4 +101,37 @@ export interface SignupRequest {
   namaLengkap: string
   npm: string
   prodi: ProdiName[]
+}
+
+export type HistoryAction = 'DIKIRIM' | 'DIREVISI' | 'DITERIMA' | 'PERLU_REVISI'
+
+export interface HistoryEntry {
+  aksi: HistoryAction
+  catatan: string | null
+  olehNama: string | null
+  waktu: Timestamp
+}
+
+/** One page of a server-side list; page is zero-based. */
+export interface Page<T> {
+  items: T[]
+  page: number
+  size: number
+  totalItems: number
+  totalPages: number
+}
+
+export interface ReportInput {
+  judul: string
+  periode: string
+  laporan: string
+  programId: number
+}
+
+export interface SubmissionQuery {
+  page: number
+  status?: string
+  program?: string
+  dosen?: string
+  q?: string
 }

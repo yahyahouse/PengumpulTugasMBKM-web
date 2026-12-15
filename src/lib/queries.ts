@@ -12,6 +12,7 @@ export const queryKeys = {
   adminUsers: ['admin', 'users'] as const,
   adminReports: ['admin', 'reports'] as const,
   adminFinalProjects: ['admin', 'final-projects'] as const,
+  history: ['history'] as const,
 }
 
 export function useMe() {

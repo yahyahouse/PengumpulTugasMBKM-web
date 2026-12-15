@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { Check, Download, X } from 'lucide-react'
 import { Alert, Button, Card, EmptyState, Modal, Spinner, TextArea } from './ui'
 import { tableClass } from './table'
 import { StatusBadge } from './StatusBadge'
-import { downloadBase64, formatDate } from '../lib/format'
+import { downloadBase64, formatDate, reportTitle } from '../lib/format'
 import { errorMessage } from '../lib/errors'
 import { programLabel } from '../lib/programs'
 import type { FinalProject, Report } from '../lib/types'
@@ -45,12 +46,15 @@ export function ReportTable({
   reports,
   state,
   showStudent = false,
+  detailBase,
   emptyText,
   actions,
 }: {
   reports: Report[] | undefined
   state: TableState
   showStudent?: boolean
+  /** Rows link to `${detailBase}/${laporanId}`. */
+  detailBase: string
   emptyText?: EmptyText
   actions?: (report: Report) => ReactNode
 }) {
@@ -75,7 +79,10 @@ export function ReportTable({
             <tr key={r.laporanId} className={tableClass.row}>
               {showStudent && <td className={tableClass.td}><StudentName name={r.namaMahasiswa} npm={r.npmMahasiswa} /></td>}
               <td className={tableClass.td}>
-                <p className="max-w-sm whitespace-pre-line line-clamp-3">{r.laporan}</p>
+                <Link to={`${detailBase}/${r.laporanId}`} className="font-medium text-brand-700 hover:underline">
+                  {reportTitle(r)}
+                </Link>
+                {r.periode && <p className="text-xs text-slate-500">{r.periode}</p>}
               </td>
               <td className={tableClass.td}>{programLabel(r.programId)}</td>
               <td className={tableClass.td}>{r.namaDosen ?? '-'}</td>
@@ -98,7 +105,7 @@ const FILE_FIELDS = [
   { key: 'nilai', label: 'Nilai' },
 ] as const
 
-function FileLinks({ project }: { project: FinalProject }) {
+export function FileLinks({ project }: { project: FinalProject }) {
   const present = FILE_FIELDS.filter((f) => project[f.key])
   if (present.length === 0) return <span className="text-slate-400">-</span>
   return (
@@ -122,12 +129,15 @@ export function FinalProjectTable({
   projects,
   state,
   showStudent = false,
+  detailBase,
   emptyText,
   actions,
 }: {
   projects: FinalProject[] | undefined
   state: TableState
   showStudent?: boolean
+  /** Rows link to `${detailBase}/${tugasAkhirId}`. */
+  detailBase: string
   emptyText?: EmptyText
   actions?: (project: FinalProject) => ReactNode
 }) {
@@ -138,6 +148,7 @@ export function FinalProjectTable({
         <thead className="bg-slate-50">
           <tr>
             {showStudent && <th className={tableClass.th}>Mahasiswa</th>}
+            <th className={tableClass.th}>Tugas akhir</th>
             <th className={tableClass.th}>Berkas</th>
             <th className={tableClass.th}>Program</th>
             <th className={tableClass.th}>Dosen</th>
@@ -151,6 +162,11 @@ export function FinalProjectTable({
           {rows.map((p) => (
             <tr key={p.tugasAkhirId} className={tableClass.row}>
               {showStudent && <td className={tableClass.td}><StudentName name={p.namaMahasiswa} npm={p.npmMahasiswa} /></td>}
+              <td className={`${tableClass.td} whitespace-nowrap`}>
+                <Link to={`${detailBase}/${p.tugasAkhirId}`} className="font-medium text-brand-700 hover:underline">
+                  Tugas Akhir #{p.tugasAkhirId}
+                </Link>
+              </td>
               <td className={tableClass.td}><FileLinks project={p} /></td>
               <td className={tableClass.td}>{programLabel(p.programId)}</td>
               <td className={tableClass.td}>{p.namaDosen ?? '-'}</td>
@@ -174,14 +190,15 @@ export function ReviewActions({
   reject,
 }: {
   verifikasi: boolean | null
-  invalidate: QueryKey
+  /** Queries to refresh after a decision (lists, details, history). */
+  invalidate: QueryKey[]
   approve: () => Promise<unknown>
   reject: (catatan: string) => Promise<unknown>
 }) {
   const queryClient = useQueryClient()
   const [rejecting, setRejecting] = useState(false)
   const [catatan, setCatatan] = useState('')
-  const onSuccess = () => queryClient.invalidateQueries({ queryKey: invalidate })
+  const onSuccess = () => Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 
   const approveMutation = useMutation({ mutationFn: approve, onSuccess })
   const rejectMutation = useMutation({

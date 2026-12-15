@@ -11,12 +11,13 @@ export function LecturerReportsPage() {
       <ReportTable
         reports={query.data}
         state={query}
+        detailBase="/dosen/laporan"
         showStudent
         emptyText={{ title: 'Belum ada laporan bimbingan', description: 'Laporan dari mahasiswa yang memilihmu sebagai pembimbing akan muncul di sini.' }}
         actions={(r) => (
           <ReviewActions
             verifikasi={r.verifikasi}
-            invalidate={queryKeys.lecturerReports}
+            invalidate={[queryKeys.lecturerReports, queryKeys.history]}
             approve={() => api.lecturer.approveReport(r.laporanId)}
             reject={(catatan) => api.lecturer.rejectReport(r.laporanId, catatan)}
           />
@@ -34,12 +35,13 @@ export function LecturerFinalProjectsPage() {
       <FinalProjectTable
         projects={query.data}
         state={query}
+        detailBase="/dosen/tugas-akhir"
         showStudent
         emptyText={{ title: 'Belum ada tugas akhir bimbingan', description: 'Tugas akhir dari mahasiswa yang memilihmu sebagai pembimbing akan muncul di sini.' }}
         actions={(p) => (
           <ReviewActions
             verifikasi={p.verifikasi}
-            invalidate={queryKeys.lecturerFinalProjects}
+            invalidate={[queryKeys.lecturerFinalProjects, queryKeys.history]}
             approve={() => api.lecturer.approveFinalProject(p.tugasAkhirId)}
             reject={(catatan) => api.lecturer.rejectFinalProject(p.tugasAkhirId, catatan)}
           />

@@ -50,3 +50,20 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
+
+/** Reports sent before titles existed show the start of their text instead. */
+export function reportTitle(report: { judul: string | null; laporan: string }): string {
+  if (report.judul) return report.judul
+  const text = report.laporan.trim().replace(/\s+/g, ' ')
+  return text.length > 60 ? `${text.slice(0, 60)}…` : text || '(tanpa judul)'
+}
+
+const URL_PATTERN = /(https?:\/\/[^\s<>"')]+)/g
+
+/** Splits text into plain parts and http(s) links, so links can be rendered as anchors without HTML injection. */
+export function splitLinks(text: string): Array<{ text: string; href?: string }> {
+  return text
+    .split(URL_PATTERN)
+    .filter((part) => part !== '')
+    .map((part) => (/^https?:\/\//.test(part) ? { text: part, href: part } : { text: part }))
+}

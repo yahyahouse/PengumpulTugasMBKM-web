@@ -23,10 +23,11 @@ function renderAt(path: string) {
 }
 
 function signIn(roles: Role[]) {
-  localStorage.setItem(
-    SESSION_STORAGE_KEY,
-    JSON.stringify({ token: 't', type: 'Bearer', userId: 'u1', username: 'user', email: 'u@x.com', roles }),
-  )
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ userId: 'u1', username: 'user', email: 'u@x.com', roles }))
+}
+
+function page<T>(items: T[]) {
+  return { items, page: 0, size: 20, totalItems: items.length, totalPages: items.length ? 1 : 0 }
 }
 
 describe('routing', () => {
@@ -78,7 +79,7 @@ describe('login', () => {
     mockFetch((url) =>
       url.endsWith('/auth/login')
         ? envelope(200, { token: 'jwt', type: 'Bearer', userId: 'a1', username: 'admin', email: 'a@x.com', roles: ['ADMIN'] })
-        : envelope(200, []),
+        : url.includes('/admin/') ? envelope(200, page([])) : envelope(200, []),
     )
     renderAt('/login')
 
@@ -87,7 +88,9 @@ describe('login', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Masuk' }))
 
     expect(await screen.findByRole('heading', { name: 'Semua Laporan' })).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY)!).token).toBe('jwt')
+    const stored = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY)!)
+    expect(stored).toEqual({ userId: 'a1', username: 'admin', email: 'a@x.com', roles: ['ADMIN'] })
+    expect(JSON.stringify(localStorage)).not.toContain('jwt')
   })
 
   it('shows the backend error message', async () => {
@@ -184,37 +187,40 @@ describe('review feedback', () => {
     expect(screen.getAllByText('1910631170146').length).toBeGreaterThan(0)
   })
 
-  it('filters all reports by status for admins', async () => {
+  it('asks the server for filtered, paged reports', async () => {
     signIn(['ADMIN'])
-    mockFetch((url) =>
-      url.endsWith('/admin/reports')
-        ? envelope(200, [
-            { ...base, laporanId: 1, dosenId: 'd1', laporan: 'Laporan menunggu', verifikasi: null, waktuUpdate: null },
-            { ...base, laporanId: 2, dosenId: 'd1', laporan: 'Laporan revisi', verifikasi: false, waktuUpdate: null },
-          ])
-        : envelope(200, []),
-    )
+    const fetchSpy = mockFetch((url) => {
+      if (!url.includes('/admin/reports')) return envelope(200, [])
+      const rejected = url.includes('status=rejected')
+      return envelope(200, {
+        items: [{ ...base, laporanId: rejected ? 2 : 1, dosenId: 'd1', judul: rejected ? 'Laporan revisi' : 'Laporan menunggu', periode: 'Minggu 1', laporan: 'x', verifikasi: rejected ? false : null, waktuUpdate: null }],
+        page: url.includes('page=1') ? 1 : 0,
+        size: 20,
+        totalItems: 25,
+        totalPages: 2,
+      })
+    })
     renderAt('/admin/laporan')
 
-    expect(await screen.findByText('Laporan revisi')).toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('Status'), 'rejected')
+    expect(await screen.findByText('Laporan menunggu')).toBeInTheDocument()
+    expect(screen.getByText('Halaman 1 dari 2')).toBeInTheDocument()
 
-    expect(screen.getByText('Laporan revisi')).toBeInTheDocument()
-    expect(screen.queryByText('Laporan menunggu')).not.toBeInTheDocument()
-    expect(screen.getByText('1 dari 2 kiriman')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Status'), 'rejected')
+    expect(await screen.findByText('Laporan revisi')).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('status=rejected') && String(url).includes('page=0'))).toBe(true)
+
+    await userEvent.click(screen.getByRole('button', { name: /Berikutnya/ }))
+    await screen.findByText('Halaman 2 dari 2')
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('status=rejected') && String(url).includes('page=1'))).toBe(true)
   })
 
   it('does not offer deleting a lecturer who still supervises submissions', async () => {
     signIn(['ADMIN'])
-    const lecturer = (dosenId: string, namaLengkap: string) => ({ dosenId, userId: `u-${dosenId}`, namaLengkap, email: `${dosenId}@x.com`, role: [], prodi: [], noHp: null })
-    mockFetch((url) => {
-      if (url.endsWith('/lecturers')) return envelope(200, [lecturer('d1', 'Dosen Sibuk'), lecturer('d2', 'Dosen Kosong')])
-      if (url.endsWith('/admin/reports')) return envelope(200, [{ ...base, laporanId: 1, dosenId: 'd1', laporan: 'x', verifikasi: null, waktuUpdate: null }])
-      return envelope(200, [])
-    })
+    const lecturer = (dosenId: string, namaLengkap: string, jumlahBimbingan: number) => ({ dosenId, userId: `u-${dosenId}`, namaLengkap, email: `${dosenId}@x.com`, role: [], prodi: [], noHp: null, jumlahBimbingan })
+    mockFetch((url) => (url.endsWith('/lecturers') ? envelope(200, [lecturer('d1', 'Dosen Sibuk', 3), lecturer('d2', 'Dosen Kosong', 0)]) : envelope(200, [])))
     renderAt('/admin/dosen')
 
-    expect(await screen.findByText('Membimbing 1 kiriman, tidak bisa dihapus')).toBeInTheDocument()
+    expect(await screen.findByText('Membimbing 3 kiriman, tidak bisa dihapus')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Hapus/ })).toHaveLength(1)
   })
 
@@ -242,5 +248,84 @@ describe('review feedback', () => {
 
     expect(await screen.findByRole('option', { name: 'Dosen Lain' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Saya Sendiri' })).not.toBeInTheDocument()
+  })
+})
+
+describe('submission details', () => {
+  const report = {
+    laporanId: 5, userId: 's1', dosenId: 'd1', namaMahasiswa: 'Budi', npmMahasiswa: '1910631170146', namaDosen: 'Bu Dosen',
+    programId: 1, judul: 'Minggu 3: API', periode: 'Minggu ke-3', laporan: 'Selesai login. Repo: https://github.com/x/y ok',
+    verifikasi: false, catatan: 'Tambahkan dokumentasi', waktuPengumpulan: 1000, waktuUpdate: 2000,
+  }
+
+  it('shows title, period, clickable links, the note and the review history', async () => {
+    signIn(['MAHASISWA'])
+    mockFetch((url) =>
+      url.endsWith('/history/reports/5')
+        ? envelope(200, [
+            { aksi: 'DIKIRIM', catatan: null, olehNama: 'Budi', waktu: 1000 },
+            { aksi: 'PERLU_REVISI', catatan: 'Tambahkan dokumentasi', olehNama: 'Bu Dosen', waktu: 2000 },
+          ])
+        : envelope(200, report),
+    )
+    renderAt('/laporan/5')
+
+    expect(await screen.findByRole('heading', { name: 'Minggu 3: API' })).toBeInTheDocument()
+    expect(screen.getAllByText('Minggu ke-3').length).toBeGreaterThan(0)
+    const link = screen.getByRole('link', { name: 'https://github.com/x/y' })
+    expect(link).toHaveAttribute('href', 'https://github.com/x/y')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.getByText('Catatan dosen: Tambahkan dokumentasi')).toBeInTheDocument()
+    expect(await screen.findByText('Perlu revisi', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByText(/oleh Bu Dosen/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ubah/ })).toBeInTheDocument()
+  })
+
+  it('offers review actions to the lecturer only while pending', async () => {
+    signIn(['DOSEN'])
+    mockFetch((url) =>
+      url.endsWith('/lecturer/reports/5') ? envelope(200, { ...report, verifikasi: null, catatan: null }) : envelope(200, []),
+    )
+    renderAt('/dosen/laporan/5')
+
+    expect(await screen.findByRole('button', { name: /Terima/ })).toBeInTheDocument()
+    expect(await screen.findByText('Dikirim')).toBeInTheDocument()
+  })
+
+  it('shows a 404 page for a report that does not exist', async () => {
+    signIn(['MAHASISWA'])
+    mockFetch(() => envelope(404, null, 'Not Found'))
+    renderAt('/laporan/999')
+
+    expect(await screen.findByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeInTheDocument()
+  })
+
+  it('links table rows to the detail page by title', async () => {
+    signIn(['MAHASISWA'])
+    mockFetch((url) => (url.endsWith('/reports/me') ? envelope(200, [report]) : envelope(200, [])))
+    renderAt('/laporan')
+
+    expect(await screen.findByRole('link', { name: 'Minggu 3: API' })).toHaveAttribute('href', '/laporan/5')
+  })
+})
+
+describe('session', () => {
+  it('logs out on the server and forgets the profile', async () => {
+    signIn(['MAHASISWA'])
+    const fetchSpy = mockFetch(() => envelope(200, []))
+    renderAt('/laporan')
+
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Keluar' }))[0])
+
+    expect(await screen.findByRole('heading', { name: 'Masuk' })).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([url, init]) => String(url).endsWith('/auth/logout') && init?.method === 'POST')).toBe(true)
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
+  })
+
+  it('removes a token left in storage by older versions', () => {
+    localStorage.setItem('mbkm.session', JSON.stringify({ token: 'old-jwt' }))
+    renderAt('/login')
+
+    expect(localStorage.getItem('mbkm.session')).toBeNull()
   })
 })

@@ -2,7 +2,11 @@ import type { BaseResponse } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
-export const SESSION_STORAGE_KEY = 'mbkm.session'
+/** Non-secret profile of the signed-in user, for rendering. The session itself is an HttpOnly cookie. */
+export const SESSION_STORAGE_KEY = 'mbkm.profile'
+
+const CSRF_COOKIE = 'XSRF-TOKEN'
+const CSRF_HEADER = 'X-XSRF-TOKEN'
 
 export class ApiError extends Error {
   readonly status: number
@@ -41,6 +45,7 @@ function viaXhr(url: string, init: RequestInit, onProgress: (fraction: number) =
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open(init.method ?? 'GET', url)
+    xhr.withCredentials = true
     for (const [key, value] of Object.entries(init.headers as Record<string, string>)) xhr.setRequestHeader(key, value)
     xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total)
     xhr.onload = () => {
@@ -59,19 +64,14 @@ function viaXhr(url: string, init: RequestInit, onProgress: (fraction: number) =
 
 let onUnauthorized: (() => void) | null = null
 
-/** Registered by the auth provider so an expired token logs the user out everywhere. */
+/** Registered by the auth provider so an expired session logs the user out everywhere. */
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler
 }
 
-export function readStoredToken(): string | null {
-  const raw = localStorage.getItem(SESSION_STORAGE_KEY)
-  if (!raw) return null
-  try {
-    return (JSON.parse(raw) as { token?: string }).token ?? null
-  } catch {
-    return null
-  }
+function readCookie(name: string): string | null {
+  const match = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -88,9 +88,11 @@ function buildUrl(path: string, query?: Query): string {
  * Throws ApiError carrying the backend's transaction message on any non-2xx status.
  */
 async function send<T>(path: string, options: RequestOptions): Promise<{ data: T; message: string }> {
+  const method = options.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json' }
-  const token = readStoredToken()
-  if (token) headers.Authorization = `Bearer ${token}`
+  // Double-submit CSRF: the backend checks this header against the XSRF-TOKEN cookie on state-changing requests.
+  const csrf = method === 'GET' ? null : readCookie(CSRF_COOKIE)
+  if (csrf) headers[CSRF_HEADER] = csrf
 
   let body: BodyInit | undefined
   if (options.json !== undefined) {
@@ -101,7 +103,8 @@ async function send<T>(path: string, options: RequestOptions): Promise<{ data: T
   }
 
   const url = buildUrl(path, options.query)
-  const init: RequestInit = { method: options.method ?? 'GET', headers, body }
+  // include: send the HttpOnly session cookie even when VITE_API_BASE_URL points at another origin.
+  const init: RequestInit = { method, headers, body, credentials: 'include' }
   let response: RawResponse
   try {
     response = options.onUploadProgress ? await viaXhr(url, init, options.onUploadProgress) : await viaFetch(url, init)
@@ -113,7 +116,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<{ data: T
   const message = payload?.transaction?.message || response.statusText || 'Terjadi kesalahan'
 
   if (!response.ok) {
-    if (response.status === 401 && token) onUnauthorized?.()
+    if (response.status === 401) onUnauthorized?.()
     throw new ApiError(response.status, message)
   }
 
