@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { base64ToFile, formatBytes, formatDate, verificationOf } from './format'
+import { base64ToFile, formatBytes, formatDate, reportTitle, splitLinks, verificationOf } from './format'
 import { pendingFirst } from './queries'
 import { programLabel } from './programs'
 
@@ -57,5 +57,25 @@ describe('pendingFirst', () => {
       { id: 'rejected-old', verifikasi: false, waktuUpdate: 1, waktuPengumpulan: null },
     ]
     expect(pendingFirst(items).map((i) => i.id)).toEqual(['pending-new', 'pending-old', 'decided-new', 'rejected-old'])
+  })
+})
+
+describe('reportTitle', () => {
+  it('uses the title, or the start of the text for older reports', () => {
+    expect(reportTitle({ judul: 'Minggu 1', laporan: 'x' })).toBe('Minggu 1')
+    expect(reportTitle({ judul: null, laporan: 'a'.repeat(80) })).toBe(`${'a'.repeat(60)}…`)
+    expect(reportTitle({ judul: null, laporan: '  ' })).toBe('(tanpa judul)')
+  })
+})
+
+describe('splitLinks', () => {
+  it('turns http(s) URLs into link parts and leaves other text alone', () => {
+    expect(splitLinks('lihat https://a.com/x?y=1 dan http://b.id.')).toEqual([
+      { text: 'lihat ' },
+      { text: 'https://a.com/x?y=1', href: 'https://a.com/x?y=1' },
+      { text: ' dan ' },
+      { text: 'http://b.id.', href: 'http://b.id.' },
+    ])
+    expect(splitLinks('javascript:alert(1)')).toEqual([{ text: 'javascript:alert(1)' }])
   })
 })

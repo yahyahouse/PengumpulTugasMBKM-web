@@ -1,17 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, SESSION_STORAGE_KEY, request, requestMessage, setUnauthorizedHandler } from './api'
+import { ApiError, request, requestMessage, setUnauthorizedHandler } from './api'
 import { api } from './endpoints'
 import { envelope, mockFetch } from '../test/helpers'
 
 describe('request', () => {
-  it('unwraps data and sends the stored bearer token', async () => {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 'abc' }))
+  it('unwraps data, sends cookies, and never sends a token header', async () => {
     const fetchSpy = mockFetch(() => envelope(200, { userId: 'u1' }))
 
     await expect(request('/api/v1/users/me')).resolves.toEqual({ userId: 'u1' })
 
     const init = fetchSpy.mock.calls[0][1] as RequestInit
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer abc')
+    expect(init.credentials).toBe('include')
+    expect(init.headers as Record<string, string>).not.toHaveProperty('Authorization')
+    expect(init.headers as Record<string, string>).not.toHaveProperty('X-XSRF-TOKEN')
+  })
+
+  it('echoes the XSRF-TOKEN cookie in a header on state-changing requests', async () => {
+    document.cookie = 'XSRF-TOKEN=csrf%2Fvalue'
+    const fetchSpy = mockFetch(() => envelope(200, null))
+
+    await request('/api/v1/reports', { method: 'POST' })
+
+    const headers = (fetchSpy.mock.calls[0][1] as RequestInit).headers as Record<string, string>
+    expect(headers['X-XSRF-TOKEN']).toBe('csrf/value')
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
   })
 
   it('encodes query params and skips empty ones', async () => {
@@ -28,8 +40,7 @@ describe('request', () => {
     await expect(request('/x')).rejects.toMatchObject({ name: 'ApiError', status: 400, message: 'Wrong Password!' })
   })
 
-  it('calls the unauthorized handler on 401 when a token was sent', async () => {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 'expired' }))
+  it('calls the unauthorized handler on 401', async () => {
     const handler = vi.fn()
     setUnauthorizedHandler(handler)
     mockFetch(() => envelope(401, null, 'Full authentication is required'))
@@ -39,15 +50,6 @@ describe('request', () => {
     setUnauthorizedHandler(null)
   })
 
-  it('does not log out on 401 from an anonymous call such as a failed login', async () => {
-    const handler = vi.fn()
-    setUnauthorizedHandler(handler)
-    mockFetch(() => envelope(401, null, 'Invalid password'))
-
-    await expect(request('/api/v1/auth/login', { method: 'POST', json: {} })).rejects.toThrow('Invalid password')
-    expect(handler).not.toHaveBeenCalled()
-    setUnauthorizedHandler(null)
-  })
 
   it('reports network failures as status 0', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
@@ -110,10 +112,11 @@ describe('upload progress', () => {
       statusText = ''
       responseText = ''
       private req = { method: '', url: '', headers: {} as Record<string, string> }
+      withCredentials = false
       open(method: string, url: string) { this.req.method = method; this.req.url = url }
       setRequestHeader(key: string, value: string) { this.req.headers[key] = value }
       send() {
-        sent.push(this.req)
+        sent.push({ ...this.req, credentials: this.withCredentials } as typeof this.req)
         this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 })
         this.status = 200
         this.responseText = JSON.stringify({ transaction: { status: '200', message: 'Success' }, data: { tugasAkhirId: 9 } })
@@ -121,14 +124,15 @@ describe('upload progress', () => {
       }
     }
     vi.stubGlobal('XMLHttpRequest', FakeXhr)
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: 'tok' }))
+    document.cookie = 'XSRF-TOKEN=tok'
     const progress: number[] = []
 
     const result = await api.student.updateFinalProject(9, 2, {}, (f) => progress.push(f))
 
     expect(result).toEqual({ tugasAkhirId: 9 })
     expect(progress).toEqual([0.5])
-    expect(sent[0]).toMatchObject({ method: 'PUT', url: '/api/v1/final-projects/9?programId=2', headers: { Authorization: 'Bearer tok' } })
+    expect(sent[0]).toMatchObject({ method: 'PUT', url: '/api/v1/final-projects/9?programId=2', headers: { 'X-XSRF-TOKEN': 'tok' }, credentials: true })
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
     vi.unstubAllGlobals()
   })
 })

@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { FinalProjectDetailPage, ReportDetailPage } from './pages/SubmissionDetail'
 import { NotFoundPage } from './pages/NotFound'
 import { GuestOnly, HomeRedirect, RequireAuth } from './components/guards'
 import { Layout } from './components/Layout'
@@ -28,15 +29,21 @@ export function App() {
           <Route path="/profil" element={<ProfilePage />} />
           <Route element={<RequireAuth roles={['MAHASISWA']} />}>
             <Route path="/laporan" element={<StudentReportsPage />} />
+            <Route path="/laporan/:id" element={<ReportDetailPage scope="student" />} />
             <Route path="/tugas-akhir" element={<StudentFinalProjectsPage />} />
+            <Route path="/tugas-akhir/:id" element={<FinalProjectDetailPage scope="student" />} />
           </Route>
           <Route element={<RequireAuth roles={['DOSEN']} />}>
             <Route path="/dosen/laporan" element={<LecturerReportsPage />} />
+            <Route path="/dosen/laporan/:id" element={<ReportDetailPage scope="lecturer" />} />
             <Route path="/dosen/tugas-akhir" element={<LecturerFinalProjectsPage />} />
+            <Route path="/dosen/tugas-akhir/:id" element={<FinalProjectDetailPage scope="lecturer" />} />
           </Route>
           <Route element={<RequireAuth roles={['ADMIN']} />}>
             <Route path="/admin/laporan" element={<AdminReportsPage />} />
+            <Route path="/admin/laporan/:id" element={<ReportDetailPage scope="admin" />} />
             <Route path="/admin/tugas-akhir" element={<AdminFinalProjectsPage />} />
+            <Route path="/admin/tugas-akhir/:id" element={<FinalProjectDetailPage scope="admin" />} />
             <Route path="/admin/pengguna" element={<AdminUsersPage />} />
             <Route path="/admin/dosen" element={<AdminLecturersPage />} />
           </Route>
