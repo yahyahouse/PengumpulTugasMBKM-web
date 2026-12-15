@@ -54,6 +54,7 @@ function FinalProjectForm({ initial, onDone }: { initial: FinalProject | null; o
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {error && <Alert>{error}</Alert>}
+      {initial && <Alert tone="info">Setelah disimpan, status kembali menjadi Menunggu dan dosen akan memeriksa ulang.</Alert>}
       {!initial && <LecturerSelect value={dosenId} onChange={setDosenId} />}
       <ProgramSelect value={programId} onChange={setProgramId} />
       {FILE_INPUTS.map((input) => (

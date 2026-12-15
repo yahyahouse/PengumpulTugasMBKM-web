@@ -35,6 +35,7 @@ function ReportForm({ initial, onDone }: { initial: Report | null; onDone: () =>
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {mutation.error && <Alert>{errorMessage(mutation.error)}</Alert>}
+      {initial && <Alert tone="info">Setelah disimpan, status kembali menjadi Menunggu dan dosen akan memeriksa ulang.</Alert>}
       {!initial && <LecturerSelect value={dosenId} onChange={setDosenId} />}
       <ProgramSelect value={programId} onChange={setProgramId} />
       <TextArea
