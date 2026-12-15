@@ -37,7 +37,7 @@ Saat `npm run dev`, request ke `/api` diteruskan oleh proxy Vite ke `VITE_PROXY_
 VITE_API_BASE_URL=https://api.example.com npm run build   # hasil di dist/
 ```
 
-Untuk produksi, origin frontend harus diizinkan di backend lewat property `app.cors.allowed-origins`.
+Sesi login disimpan backend di cookie HttpOnly (`MBKM_SESSION`), bukan di `localStorage`. Agar cookie itu terkirim dan perlindungan CSRF berjalan, frontend dan API sebaiknya berada di origin yang sama: arahkan `/api` ke backend lewat reverse proxy (misalnya rewrite di Vercel) dan biarkan `VITE_API_BASE_URL` kosong. Jika terpaksa beda origin, izinkan origin frontend di `CORS_ALLOWED_ORIGINS` backend, set `AUTH_COOKIE_SECURE=true`, dan pastikan cookie bisa dikirim lintas situs.
 
 Karena ini SPA, hosting harus mengarahkan semua path ke `index.html` (di Vercel otomatis untuk Vite).
 
