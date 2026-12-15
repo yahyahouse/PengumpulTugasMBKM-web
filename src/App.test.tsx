@@ -84,3 +84,16 @@ describe('login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid password')
   })
 })
+
+describe('register', () => {
+  it('applies the backend field limits and explains the username rule', () => {
+    renderAt('/register')
+
+    const username = screen.getByLabelText('Username')
+    expect(username).toHaveAttribute('minlength', '10')
+    expect(username).toHaveAttribute('maxlength', '20')
+    expect(screen.getByText('10–20 karakter. Bukan email.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toHaveAttribute('maxlength', '40')
+    expect(screen.getByLabelText('NPM')).toHaveAttribute('minlength', '10')
+  })
+})

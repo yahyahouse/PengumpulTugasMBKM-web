@@ -52,15 +52,34 @@ export function RegisterPage() {
         {error && <Alert>{error}</Alert>}
         <TextField label="Nama lengkap" required value={form.namaLengkap} onChange={set('namaLengkap')} autoComplete="name" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="NPM" required minLength={12} value={form.npm} onChange={set('npm')} inputMode="numeric" />
+          <TextField label="NPM" required minLength={10} maxLength={50} value={form.npm} onChange={set('npm')} inputMode="numeric" />
           <SelectField label="Program studi" value={form.prodi} onChange={set('prodi')}>
             <option value="TI">Teknik Informatika</option>
             <option value="SI">Sistem Informasi</option>
           </SelectField>
         </div>
-        <TextField label="Username" required value={form.username} onChange={set('username')} autoComplete="username" />
-        <TextField label="Email" type="email" required value={form.email} onChange={set('email')} autoComplete="email" />
-        <TextField label="Password" type="password" required minLength={6} value={form.password} onChange={set('password')} autoComplete="new-password" />
+        <TextField
+          label="Username"
+          hint="10–20 karakter. Bukan email."
+          required
+          minLength={10}
+          maxLength={20}
+          value={form.username}
+          onChange={set('username')}
+          autoComplete="username"
+        />
+        <TextField label="Email" type="email" required maxLength={50} value={form.email} onChange={set('email')} autoComplete="email" />
+        <TextField
+          label="Password"
+          hint="6–40 karakter."
+          type="password"
+          required
+          minLength={6}
+          maxLength={40}
+          value={form.password}
+          onChange={set('password')}
+          autoComplete="new-password"
+        />
         <TextField label="Ulangi password" type="password" required value={form.confirm} onChange={set('confirm')} autoComplete="new-password" />
         <Button type="submit" loading={loading} className="w-full">Daftar</Button>
       </form>
