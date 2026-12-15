@@ -146,7 +146,7 @@ export function FinalProjectTable({
   )
 }
 
-/** Approve / reject buttons for a lecturer; rejection asks for a note. */
+/** Approve / reject buttons for a pending submission; rejection asks for a note. */
 export function ReviewActions({
   verifikasi,
   invalidate,
@@ -173,6 +173,15 @@ export function ReviewActions({
     },
   })
 
+  // Only pending submissions need a decision; a student's revision puts them back to pending.
+  if (verifikasi !== null) {
+    return (
+      <span className="text-xs whitespace-nowrap text-slate-500">
+        {verifikasi ? 'Selesai' : 'Menunggu revisi mahasiswa'}
+      </span>
+    )
+  }
+
   return (
     <div className="space-y-1.5">
       <div className="flex justify-end gap-2 whitespace-nowrap">
@@ -180,7 +189,6 @@ export function ReviewActions({
           variant="secondary"
           className="px-2.5 py-1.5"
           loading={approveMutation.isPending}
-          disabled={verifikasi === true}
           onClick={() => approveMutation.mutate()}
         >
           <Check className="size-4 text-emerald-600" aria-hidden /> Terima

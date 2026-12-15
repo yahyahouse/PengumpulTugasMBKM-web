@@ -54,6 +54,23 @@ describe('routing', () => {
     expect(screen.getByText('Bu Dosen')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Terima/ })).toBeEnabled()
   })
+
+  it('hides review actions once a report has been decided', async () => {
+    signIn(['DOSEN'])
+    const report = { userId: 's1', dosenId: 'd1', namaMahasiswa: 'Budi', namaDosen: 'Bu Dosen', programId: 1, waktuPengumpulan: null, waktuUpdate: null }
+    mockFetch(() =>
+      envelope(200, [
+        { ...report, laporanId: 1, laporan: 'Ditolak dulu', verifikasi: false, catatan: 'kurang' },
+        { ...report, laporanId: 2, laporan: 'Sudah oke', verifikasi: true, catatan: null },
+      ]),
+    )
+    renderAt('/dosen/laporan')
+
+    expect(await screen.findByText('Menunggu revisi mahasiswa')).toBeInTheDocument()
+    expect(screen.getByText('Selesai')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Terima/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tolak/ })).not.toBeInTheDocument()
+  })
 })
 
 describe('login', () => {
