@@ -174,21 +174,23 @@ export function ReviewActions({
   })
 
   return (
-    <div className="flex flex-wrap justify-end gap-2">
-      <Button
-        variant="secondary"
-        className="px-2.5 py-1.5"
-        loading={approveMutation.isPending}
-        disabled={verifikasi === true}
-        onClick={() => approveMutation.mutate()}
-      >
-        <Check className="size-4 text-emerald-600" aria-hidden /> Terima
-      </Button>
-      <Button variant="secondary" className="px-2.5 py-1.5" onClick={() => setRejecting(true)}>
-        <X className="size-4 text-red-600" aria-hidden /> Tolak
-      </Button>
+    <div className="space-y-1.5">
+      <div className="flex justify-end gap-2 whitespace-nowrap">
+        <Button
+          variant="secondary"
+          className="px-2.5 py-1.5"
+          loading={approveMutation.isPending}
+          disabled={verifikasi === true}
+          onClick={() => approveMutation.mutate()}
+        >
+          <Check className="size-4 text-emerald-600" aria-hidden /> Terima
+        </Button>
+        <Button variant="secondary" className="px-2.5 py-1.5" onClick={() => setRejecting(true)}>
+          <X className="size-4 text-red-600" aria-hidden /> Tolak
+        </Button>
+      </div>
       {approveMutation.error && (
-        <p role="alert" className="w-full text-xs text-red-600">{errorMessage(approveMutation.error)}</p>
+        <p role="alert" className="text-right text-xs text-red-600">{errorMessage(approveMutation.error)}</p>
       )}
 
       <Modal open={rejecting} title="Tolak dan beri catatan" onClose={() => setRejecting(false)}>
@@ -201,7 +203,7 @@ export function ReviewActions({
         >
           {rejectMutation.error && <Alert>{errorMessage(rejectMutation.error)}</Alert>}
           <TextArea label="Catatan untuk mahasiswa" required value={catatan} onChange={(e) => setCatatan(e.target.value)} />
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setRejecting(false)}>Batal</Button>
             <Button type="submit" variant="danger" loading={rejectMutation.isPending}>Tolak</Button>
           </div>
